@@ -192,6 +192,15 @@ const COOLING_WARNING_LINES = [
   "    // it is three years or less, its raises are no more than 8% a year, and its",
   "      for (let y = sy + 1; y <= info.end; y++) years.push(info.sal[y] || 0);",
   "      for (let i = 1; i < years.length; i++) if (years[i] > 0 && years[i - 1] > 0 && years[i] > years[i - 1] * 1.08 + 1) raisesOk = false;"
+,
+  // December 9, 2026, later still (Alberto asked, after checking the CBA): the
+  // extend-and-trade limits as written -- four seasons in all, 120% of the old
+  // last salary or of the average, 5% raises.
+  "    // A veteran extension restricts trades for six months from its signing UNLESS",
+  "    // it is three years or less, its raises are no more than 5% a year, and its",
+  "    // first year is no more than 120% of the Estimated Average Player Salary.",
+  "      const n = years.filter(v => v > 0).length;",
+  "      if (n > 0 && n <= 3 && raisesOk && first <= EST_AVG_PLAYER_SALARY * 1.2) return null;"
 ];
 function replaceableLines(lines) {
   const out = new Set();
