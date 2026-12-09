@@ -2858,6 +2858,49 @@
     // name -> signingDate map; tradeEligibleDate() then derives the cooling window
     // automatically, so no manual RESTRICTIONS entry is required.
     let signingDateMap = new Map(); // normalized name -> 'M/D/YYYY'
+    // EXTENSIONS (December 9, 2026). The same Contracts tab also says what the last
+    // signing was: OTHER NOTES (col AG) names extensions ("Rookie Scale Extension",
+    // "Designated Veteran Extension / ...", "Extension"), END (col AB) is the last
+    // season, and cols K, N, Q, T, W, AU hold the salaries of 2026-27 .. 2031-32.
+    // tradeEligibleDate() reads it to apply the extension rules instead of the
+    // free-agent signing rule (3 months, or Dec 15).
+    let contractInfoMap = new Map(); // normalized name -> { notes, end, sal: {seasonEndYear: $} }
+    const CONTRACT_SAL_COLS = { 2027: 10, 2028: 13, 2029: 16, 2030: 19, 2031: 22, 2032: 46 };
+    function parseContractInfo(csvText) {
+      const map = new Map();
+      try {
+        const rows = (Papa.parse(csvText, { skipEmptyLines: true }).data) || [];
+        for (const r of rows) {
+          if (!Array.isArray(r)) continue;
+          const name = (r[0] || '').trim();
+          if (!name || name === 'PLAYER') continue;
+          const sal = {};
+          for (const y in CONTRACT_SAL_COLS) sal[y] = parseFloat(String(r[CONTRACT_SAL_COLS[y]] || '').replace(/[$,\s]/g, '')) || 0;
+          map.set(normPlayerName(name), { notes: (r[32] || '').trim(), end: parseInt(r[27], 10) || 0, sal });
+        }
+      } catch (e) {}
+      return map;
+    }
+    // A veteran extension restricts trades for six months from its signing UNLESS
+    // it is three years or less, its raises are no more than 8% a year, and its
+    // first year is no more than 120% of the Estimated Average Player Salary.
+    // Rookie scale extensions bring no trade restriction. Bump with the league year.
+    const EST_AVG_PLAYER_SALARY = 15163000; // 2026-27, the league's figure
+    const EXT_RESTRICT_MONTHS = 6;
+    function extensionEligibleDate(info, signDate) {
+      // undefined: not an extension (the signing rule applies); null: no restriction; else a Date.
+      if (!info || !/extension/i.test(info.notes || '')) return undefined;
+      if (/rookie/i.test(info.notes)) return null;
+      const sy = signDate.getMonth() >= 6 ? signDate.getFullYear() + 1 : signDate.getFullYear(); // season end year of the signing
+      const years = [];
+      for (let y = sy + 1; y <= info.end; y++) years.push(info.sal[y] || 0);
+      const n = years.filter(v => v > 0).length;
+      let raisesOk = true;
+      for (let i = 1; i < years.length; i++) if (years[i] > 0 && years[i - 1] > 0 && years[i] > years[i - 1] * 1.08 + 1) raisesOk = false;
+      const first = years.find(v => v > 0) || 0;
+      if (n > 0 && n <= 3 && raisesOk && first <= EST_AVG_PLAYER_SALARY * 1.2) return null;
+      return new Date(signDate.getFullYear(), signDate.getMonth() + EXT_RESTRICT_MONTHS, signDate.getDate());
+    }
     function normPlayerName(s) {
       return String(s || '')
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -2899,6 +2942,7 @@
       .then(csvText => {
         if (!csvText) return;
         signingDateMap = parseSigningDates(csvText);
+        contractInfoMap = parseContractInfo(csvText);
         if (typeof renderTradeStatus === 'function') renderTradeStatus();
       })
       .catch(() => {});
@@ -10092,6 +10136,18 @@
         if (/\bjan(uary)?\b/.test(lc) && /\b15\b/.test(lc)) return new Date('2027-01-15T00:00:00');
         const d = new Date(ta);
         if (!isNaN(d.getTime())) return d;
+      }
+      // 1b) An extension (December 9, 2026): its own rules, not the signing rule below.
+      {
+        const sig0 = signingDateMap.get(normPlayerName(p && p.player));
+        const parts0 = sig0 ? sig0.split('/') : [];
+        if (parts0.length === 3) {
+          const sd0 = new Date(parseInt(parts0[2], 10), parseInt(parts0[0], 10) - 1, parseInt(parts0[1], 10));
+          if (!isNaN(sd0.getTime())) {
+            const ext = extensionEligibleDate(contractInfoMap.get(normPlayerName(p && p.player)), sd0);
+            if (ext !== undefined) return ext;
+          }
+        }
       }
       // 2) Otherwise DERIVE from the signing date (same rule as the Contracts tool):
       //    an offseason 2026-27 signing becomes tradeable on the LATER of
