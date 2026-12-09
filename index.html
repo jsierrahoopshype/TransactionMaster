@@ -2881,9 +2881,11 @@
       } catch (e) {}
       return map;
     }
-    // A veteran extension restricts trades for six months from its signing UNLESS
-    // it is three years or less, its raises are no more than 5% a year, and its
-    // first year is no more than 120% of the Estimated Average Player Salary.
+    // A veteran extension restricts trades for six months from its signing when it
+    // goes past the CBA's extend-and-trade limits: more than four seasons in all,
+    // counting the current one; a first year above 120% of the old contract's last
+    // salary or, if higher, of the Estimated Average Player Salary; or raises above
+    // 5% a year after that.
     // Rookie scale extensions bring no trade restriction. Bump with the league year.
     const EST_AVG_PLAYER_SALARY = 15163000; // 2026-27, the league's figure
     const EXT_RESTRICT_MONTHS = 6;
@@ -2899,11 +2901,12 @@
       for (let y = sy + 1; y <= info.end; y++) if (info.sal[y - 1] > 0 && info.sal[y] > info.sal[y - 1] * 1.25) { start = y; break; }
       const years = [];
       for (let y = start; y <= info.end; y++) years.push(info.sal[y] || 0);
-      const n = years.filter(v => v > 0).length;
+      const total = info.end - sy + 1; // seasons under contract, the current one included
+      const prev = info.sal[start - 1] || 0;
       let raisesOk = true;
       for (let i = 1; i < years.length; i++) if (years[i] > 0 && years[i - 1] > 0 && years[i] > years[i - 1] * 1.05 + 1) raisesOk = false;
       const first = years.find(v => v > 0) || 0;
-      if (n > 0 && n <= 3 && raisesOk && first <= EST_AVG_PLAYER_SALARY * 1.2) return null;
+      if (first > 0 && total <= 4 && raisesOk && first <= 1.2 * Math.max(prev, EST_AVG_PLAYER_SALARY) + 1) return null;
       return new Date(signDate.getFullYear(), signDate.getMonth() + EXT_RESTRICT_MONTHS, signDate.getDate());
     }
     // POISON PILL, CALCULATED (December 9, 2026). From a rookie scale extension's
