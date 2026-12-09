@@ -174,7 +174,12 @@ const COOLING_WARNING_LINES = [
   "          message: coolingPlayers.map(p => `${p.player} can't be traded until ${p.tradeAvailable} (cooling period)`).join('; '),",
   "          const dateMatch = nonTPEWarnings.find(w => w.includes('available'))?.match(/available\\s+(.+)/);",
   "          const date = dateMatch ? dateMatch[1] : 'a future date';",
-  "                      const isUnavailable = is10Day || (p.tradeAvailable?.toLowerCase() === 'not available' && !p.isExpiring && !p.hasTeamOption && !p.hasPlayerOption) || isInCoolingPeriod(p);"
+  "                      const isUnavailable = is10Day || (p.tradeAvailable?.toLowerCase() === 'not available' && !p.isExpiring && !p.hasTeamOption && !p.hasPlayerOption) || isInCoolingPeriod(p);",
+  // December 9, 2026, later (Alberto asked): the roster list's date badge for
+  // those players was taken out again (it cut the names); the warning on the
+  // trade itself stays.
+  "                      const coolNote = !isUnavailable && isInCoolingPeriod(p) ? eligibleDateText(p) : '';",
+  "                            ${coolNote ? `<span class=\"exp-badge\" title=\"Signed recently: trade-eligible from ${coolNote}. A trade with him is valid from that date.\">${coolNote.replace(/, \\d{4}$/, '')}</span>` : ''}"
 ];
 function replaceableLines(lines) {
   const out = new Set();

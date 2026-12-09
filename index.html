@@ -7476,7 +7476,6 @@
                       const isTwoWay = p.contractStatus?.toUpperCase() === 'TWO-WAY';
                       const is10Day = p.is10Day || p.contractStatus?.toUpperCase().includes('10-DAY');
                       const isUnavailable = is10Day || (p.tradeAvailable?.toLowerCase() === 'not available' && !p.isExpiring && !p.hasTeamOption && !p.hasPlayerOption) || coolingBlocksTrade(p);
-                      const coolNote = !isUnavailable && isInCoolingPeriod(p) ? eligibleDateText(p) : '';
                       const isSATEligible = (p.isExpiring || p.hasTeamOption || p.hasPlayerOption) && !is10Day && !isAdded;
                       const isDisabled = isAdded || (isUnavailable && !isSATEligible);
                       return `
@@ -7533,7 +7532,6 @@
                             ${p.hasTeamOption ? '<span class="opt-badge" title="Team Option for 26-27 - Only tradeable if option exercised">TO</span>' : ''}
                             ${p.hasPlayerOption ? '<span class="opt-badge" title="Player Option for 26-27 - Only tradeable if option exercised">PO</span>' : ''}
                             ${p.isExpiring ? '<span class="exp-badge" title="Expiring Contract - Not tradeable after deadline">EXP</span>' : ''}
-                            ${coolNote ? `<span class="exp-badge" title="Signed recently: trade-eligible from ${coolNote}. A trade with him is valid from that date.">${coolNote.replace(/, \d{4}$/, '')}</span>` : ''}
                             ${(p.isExpiring || p.hasTeamOption || p.hasPlayerOption) && !is10Day && !isAdded ? `<button class="sat-roster-btn" data-team="${index}" data-player="${p.player}" data-salary="${p.salary}" onclick="event.stopPropagation(); openSATPopover(this)" title="Sign and Trade this player">S&T</button>` : ''}
                             ${p.tradeAvailable && !is10Day && !p.isExpiring ? '<span class="restriction-badge" title="Trade Restriction">!</span>' : ''}
                             ${(() => {
