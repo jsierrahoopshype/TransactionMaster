@@ -180,6 +180,11 @@ const COOLING_WARNING_LINES = [
   // trade itself stays.
   "                      const coolNote = !isUnavailable && isInCoolingPeriod(p) ? eligibleDateText(p) : '';",
   "                            ${coolNote ? `<span class=\"exp-badge\" title=\"Signed recently: trade-eligible from ${coolNote}. A trade with him is valid from that date.\">${coolNote.replace(/, \\d{4}$/, '')}</span>` : ''}"
+,
+  // December 9, 2026 (Alberto asked): the minimum a minimum-salary player counts
+  // at in salary matching, 2025-26's figure until then, is 2026-27's.
+  "    const LEAGUE_MINIMUM = 1272870;",
+  "    // League minimum salary for 2025-26 season (0 years experience / rookie scale)"
 ];
 function replaceableLines(lines) {
   const out = new Set();
