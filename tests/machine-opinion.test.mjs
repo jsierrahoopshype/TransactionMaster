@@ -185,6 +185,13 @@ const COOLING_WARNING_LINES = [
   // at in salary matching, 2025-26's figure until then, is 2026-27's.
   "    const LEAGUE_MINIMUM = 1272870;",
   "    // League minimum salary for 2025-26 season (0 years experience / rookie scale)"
+,
+  // December 9, 2026, later (Alberto asked): a veteran extension's raises may be
+  // no more than 5% a year (not 8%), and the extension is read from where it
+  // starts, after the old contract.
+  "    // it is three years or less, its raises are no more than 8% a year, and its",
+  "      for (let y = sy + 1; y <= info.end; y++) years.push(info.sal[y] || 0);",
+  "      for (let i = 1; i < years.length; i++) if (years[i] > 0 && years[i - 1] > 0 && years[i] > years[i - 1] * 1.08 + 1) raisesOk = false;"
 ];
 function replaceableLines(lines) {
   const out = new Set();

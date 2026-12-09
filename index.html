@@ -2882,7 +2882,7 @@
       return map;
     }
     // A veteran extension restricts trades for six months from its signing UNLESS
-    // it is three years or less, its raises are no more than 8% a year, and its
+    // it is three years or less, its raises are no more than 5% a year, and its
     // first year is no more than 120% of the Estimated Average Player Salary.
     // Rookie scale extensions bring no trade restriction. Bump with the league year.
     const EST_AVG_PLAYER_SALARY = 15163000; // 2026-27, the league's figure
@@ -2892,11 +2892,16 @@
       if (!info || !/extension/i.test(info.notes || '')) return undefined;
       if (/rookie/i.test(info.notes)) return null;
       const sy = signDate.getMonth() >= 6 ? signDate.getFullYear() + 1 : signDate.getFullYear(); // season end year of the signing
+      // The extension starts after the old contract: at the first season whose
+      // salary jumps by more than a quarter over the one before (Ighodaro: $2.49M
+      // in 2027-28 on his old deal, then $8.95M), else the season after the signing.
+      let start = sy + 1;
+      for (let y = sy + 1; y <= info.end; y++) if (info.sal[y - 1] > 0 && info.sal[y] > info.sal[y - 1] * 1.25) { start = y; break; }
       const years = [];
-      for (let y = sy + 1; y <= info.end; y++) years.push(info.sal[y] || 0);
+      for (let y = start; y <= info.end; y++) years.push(info.sal[y] || 0);
       const n = years.filter(v => v > 0).length;
       let raisesOk = true;
-      for (let i = 1; i < years.length; i++) if (years[i] > 0 && years[i - 1] > 0 && years[i] > years[i - 1] * 1.08 + 1) raisesOk = false;
+      for (let i = 1; i < years.length; i++) if (years[i] > 0 && years[i - 1] > 0 && years[i] > years[i - 1] * 1.05 + 1) raisesOk = false;
       const first = years.find(v => v > 0) || 0;
       if (n > 0 && n <= 3 && raisesOk && first <= EST_AVG_PLAYER_SALARY * 1.2) return null;
       return new Date(signDate.getFullYear(), signDate.getMonth() + EXT_RESTRICT_MONTHS, signDate.getDate());
