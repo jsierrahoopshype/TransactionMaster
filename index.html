@@ -6174,9 +6174,10 @@
         }
       });
 
-      // Cooling-period players who only become eligible AFTER the trade deadline
-      // can't be traded this season -- hard block. (Eligible by the deadline:
-      // a warning above, not a block.)
+      // Cooling-period players (just signed/re-signed/acquired) can't be traded
+      // until their eligibility date — hard block, not a soft note.
+      // (December 9, 2026: only those eligible AFTER the trade deadline reach
+      // this list; eligible by the deadline is a warning above, not a block.)
       if (coolingPlayers.length > 0) {
         return {
           valid: false,
