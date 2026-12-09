@@ -162,6 +162,20 @@ const REMOVED_DEBUG_LINES = [
   "          console.log('[TM capholds] excluded ' + _excludedWaived.length + ' blank-cap-hold (waived) players' + (_excludedWaived.length ? ': ' + _excludedWaived.slice(0, 10).map(p => p.player).join(', ') : ''));",
   "        console.log('[TM] Sending TM_READY to RM. IS_OFFSEASON=' + IS_OFFSEASON + ' draftPicks2026=' + draftPicks.filter(p=>p.year==='2026').length + ' players=' + players.length);"
 ];
+// December 9, 2026 (Alberto asked): a player still in his cooling period may go
+// into a manual trade, with a warning, when he becomes eligible by the trade
+// deadline. These lines of main changed for it: the trade check's cooling test,
+// its block message, the roster list's "unavailable" test and the two
+// "available <date>" readers (now the latest date of several).
+const COOLING_WARNING_LINES = [
+  "        } else if (p.tradeAvailable) {",
+  "          const _cooling = isInCoolingPeriod(p);",
+  "          if (_cooling) coolingPlayers.push(p);",
+  "          message: coolingPlayers.map(p => `${p.player} can't be traded until ${p.tradeAvailable} (cooling period)`).join('; '),",
+  "          const dateMatch = nonTPEWarnings.find(w => w.includes('available'))?.match(/available\\s+(.+)/);",
+  "          const date = dateMatch ? dateMatch[1] : 'a future date';",
+  "                      const isUnavailable = is10Day || (p.tradeAvailable?.toLowerCase() === 'not available' && !p.isExpiring && !p.hasTeamOption && !p.hasPlayerOption) || isInCoolingPeriod(p);"
+];
 function replaceableLines(lines) {
   const out = new Set();
   for (const name of REPLACEABLE) {
@@ -182,7 +196,7 @@ function replaceableLines(lines) {
     if (lines[to - 1] === '    /*') to--;
     for (let k = from; k < to; k++) out.add(k);
   }
-  lines.forEach((l, k) => { if (REPLACEABLE_LINES.includes(l) || REMOVED_DEBUG_LINES.includes(l)) out.add(k); });
+  lines.forEach((l, k) => { if (REPLACEABLE_LINES.includes(l) || REMOVED_DEBUG_LINES.includes(l) || COOLING_WARNING_LINES.includes(l)) out.add(k); });
   return out;
 }
 try {
