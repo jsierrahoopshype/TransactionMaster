@@ -2925,8 +2925,13 @@
       if (pt.length !== 3) return 0;
       const sd = new Date(parseInt(pt[2], 10), parseInt(pt[0], 10) - 1, parseInt(pt[1], 10));
       const today = new Date();
-      if (isNaN(sd.getTime()) || sd < PP_YEAR_START || sd >= PP_YEAR_END || today >= PP_YEAR_END) return 0;
+      if (isNaN(sd.getTime()) || sd >= PP_YEAR_END || today >= PP_YEAR_END) return 0;
       const cur = info.sal[PP_CUR_SEASON] || (p && p.salary) || 0;
+      // Signed this league year -- or, when the tab still carries the date of the
+      // rookie deal (Cason Wallace: 7/7/2023), the extension plainly starts next
+      // season: this year is the rookie scale's last, and next year's salary jumps.
+      const startsNext = cur > 0 && info.sal[PP_CUR_SEASON + 1] > cur * 1.25;
+      if (sd < PP_YEAR_START && !startsNext) return 0;
       const ext = [];
       for (let y = PP_CUR_SEASON + 1; y <= info.end; y++) if (info.sal[y] > 0) ext.push(info.sal[y]);
       if (!cur || !ext.length) return 0;

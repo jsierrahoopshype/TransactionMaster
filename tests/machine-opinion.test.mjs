@@ -201,6 +201,10 @@ const COOLING_WARNING_LINES = [
   "    // first year is no more than 120% of the Estimated Average Player Salary.",
   "      const n = years.filter(v => v > 0).length;",
   "      if (n > 0 && n <= 3 && raisesOk && first <= EST_AVG_PLAYER_SALARY * 1.2) return null;"
+,
+  // December 9, 2026 (Alberto asked): the poison pill also when the Contracts tab
+  // keeps the rookie deal's signing date but the extension starts next season.
+  "      if (isNaN(sd.getTime()) || sd < PP_YEAR_START || sd >= PP_YEAR_END || today >= PP_YEAR_END) return 0;"
 ];
 function replaceableLines(lines) {
   const out = new Set();
