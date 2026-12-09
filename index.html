@@ -2901,6 +2901,43 @@
       if (n > 0 && n <= 3 && raisesOk && first <= EST_AVG_PLAYER_SALARY * 1.2) return null;
       return new Date(signDate.getFullYear(), signDate.getMonth() + EXT_RESTRICT_MONTHS, signDate.getDate());
     }
+    // POISON PILL, CALCULATED (December 9, 2026). From a rookie scale extension's
+    // signing until the next July 1, the team RECEIVING the player in a trade counts
+    // him, for salary matching, at the average of his current salary and each year
+    // of the extension; the team sending him out counts his current salary. Worked
+    // out from the Contracts tab (OTHER NOTES "Rookie Scale Extension", signing date,
+    // salaries); a value typed in the roster's POISON PILL column still wins. Bump
+    // with the league year.
+    const PP_YEAR_START = new Date(2026, 6, 1), PP_YEAR_END = new Date(2027, 6, 1), PP_CUR_SEASON = 2027;
+    function computedPoisonPill(p) {
+      const key = normPlayerName(p && p.player);
+      const info = contractInfoMap.get(key), sig = signingDateMap.get(key);
+      if (!info || !sig || !/rookie/i.test(info.notes) || !/extension/i.test(info.notes)) return 0;
+      const pt = sig.split('/');
+      if (pt.length !== 3) return 0;
+      const sd = new Date(parseInt(pt[2], 10), parseInt(pt[0], 10) - 1, parseInt(pt[1], 10));
+      const today = new Date();
+      if (isNaN(sd.getTime()) || sd < PP_YEAR_START || sd >= PP_YEAR_END || today >= PP_YEAR_END) return 0;
+      const cur = info.sal[PP_CUR_SEASON] || (p && p.salary) || 0;
+      const ext = [];
+      for (let y = PP_CUR_SEASON + 1; y <= info.end; y++) if (info.sal[y] > 0) ext.push(info.sal[y]);
+      if (!cur || !ext.length) return 0;
+      return Math.round((cur + ext.reduce((a, b) => a + b, 0)) / (1 + ext.length));
+    }
+    function applyComputedPoisonPills() {
+      try {
+        if (!contractInfoMap.size || typeof players === 'undefined' || !Array.isArray(players)) return;
+        const log = [];
+        for (const p of players) {
+          if (!p || !p.player || p.isCapHold) continue;
+          if (p._ppSheet === undefined) p._ppSheet = p.poisonPill || 0;
+          const c = computedPoisonPill(p);
+          p.poisonPill = p._ppSheet > 0 ? p._ppSheet : c;
+          if (c || p._ppSheet) log.push(`${p.player}: ${c ? '$' + (c / 1e6).toFixed(2) + 'M' : '-'} calculated, ${p._ppSheet ? '$' + (p._ppSheet / 1e6).toFixed(2) + 'M' : '-'} in the sheet`);
+        }
+        if (log.length) console.log('[TM] poison pill -- ' + log.join('; '));
+      } catch (e) {}
+    }
     function normPlayerName(s) {
       return String(s || '')
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -2943,6 +2980,7 @@
         if (!csvText) return;
         signingDateMap = parseSigningDates(csvText);
         contractInfoMap = parseContractInfo(csvText);
+        applyComputedPoisonPills();
         if (typeof renderTradeStatus === 'function') renderTradeStatus();
       })
       .catch(() => {});
@@ -5616,8 +5654,8 @@
       return draftRights.filter(r => r.team === teamName);
     }
 
-    // League minimum salary for 2025-26 season (0 years experience / rookie scale)
-    const LEAGUE_MINIMUM = 1272870;
+    // League minimum salary for the 2026-27 season (0 years experience / rookie scale)
+    const LEAGUE_MINIMUM = 1357763; // 2026-27 (was 2025-26's $1,272,870 until December 9, 2026)
     const LEAGUE_MINIMUM_2627 = 1304692; // Projected 2026-27 minimum salary
 
     // Get trade salary (Two-Way contracts count as $0)
@@ -12461,6 +12499,7 @@
         });
 
       teams = getUniqueTeams();
+      applyComputedPoisonPills();
 
       // Offseason mode: swap to 2026-27 salaries and create cap holds for FAs
       if (IS_OFFSEASON) {
