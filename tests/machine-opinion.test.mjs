@@ -119,7 +119,10 @@ const REPLACEABLE_BLOCKS = [
   ['    /*', '     * "WHO WINS THE TRADE?" AND PROFILES IN THE TRADE MACHINE', '     * A session is a random id in this browser'],
   [null, '    /* "Who wins the trade?" and profiles in the Trade Machine (additive). */', '</style>'],
 ];
-const REPLACEABLE_LINES = ["        a.textContent = 'View published trade';"];
+const REPLACEABLE_LINES = ["        a.textContent = 'View published trade';",
+  // December 14, 2026: og:url moved from the homepage to /trade-machine/ (with a canonical added
+  // beside it), so the github.io copy names the Trade Machine's own address.
+  '  <meta property="og:url" content="https://hoopsmatic.com/">'];
 // November 19, 2026: the 25 routine console.log calls were removed from the Trade Machine, with
 // the lines that only fed them (a "check the console" comment, a diagnostic try/catch, a debug
 // if-block and two log-only variables). These exact 37 lines may be gone; nothing else may.
