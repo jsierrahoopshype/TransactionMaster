@@ -122,7 +122,10 @@ const REPLACEABLE_BLOCKS = [
 const REPLACEABLE_LINES = ["        a.textContent = 'View published trade';",
   // December 14, 2026: og:url moved from the homepage to /trade-machine/ (with a canonical added
   // beside it), so the github.io copy names the Trade Machine's own address.
-  '  <meta property="og:url" content="https://hoopsmatic.com/">'];
+  '  <meta property="og:url" content="https://hoopsmatic.com/">',
+  // December 14, 2026, later: the github.io redirect goes to https://hoopsmatic.com/trade-machine/
+  // (query string kept) and only on jsierrahoopshype.github.io, not to the dead workers.dev copy.
+  "      window.location.replace('https://nba-trade-calculator.thejorgesierra.workers.dev/');"];
 // November 19, 2026: the 25 routine console.log calls were removed from the Trade Machine, with
 // the lines that only fed them (a "check the console" comment, a diagnostic try/catch, a debug
 // if-block and two log-only variables). These exact 37 lines may be gone; nothing else may.
