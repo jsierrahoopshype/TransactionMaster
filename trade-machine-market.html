@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <script>
-    // Redirect to protected Cloudflare version if accessed directly from GitHub
+    // On jsierrahoopshype.github.io only: send visitors to the hoopsmatic.com Trade Machine, query string kept.
     if (window.location.hostname.includes('github.io')) {
-      window.location.replace('https://nba-trade-calculator.thejorgesierra.workers.dev/');
+      if (window.location.hostname === 'jsierrahoopshype.github.io') window.location.replace('https://hoopsmatic.com/trade-machine/' + window.location.search);
     }
   </script>
   <meta charset="UTF-8">
