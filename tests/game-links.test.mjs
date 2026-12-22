@@ -61,7 +61,8 @@ const rule = (sel) => { const m = html.match(new RegExp('\\n    ' + sel.replace(
 const PAGE_CSS = rule('header') + rule('.header-actions') + html.match(/\n    \.tm-tabs \{[^}]*\}/)[0] + html.match(/\n    \.tm-tabs a \{[\s\S]*?\}/)[0]
   // The page's own rule that hides the Trade Market panel below 1200px.
   + html.match(/\n    @media \(max-width: 1199px\) \{ \.mkt-panel \{ display: none; \} \}/)[0];
-const TEAMS = "const teamAbbreviations = { 'Boston': 'BOS', 'LA Lakers': 'LAL', 'Miami': 'MIA' };\n";
+// The roster the builder has loaded (showMostTraded reads its faces and ids).
+const TEAMS = "let players = [{ playerId: '9800003', player: 'Made Up Wing', headshot: '/who-wins-the-trade/img/face/9800003-x.webp' }, { playerId: '9800004', player: 'Made Two' }];\nconst teamAbbreviations = { 'Boston': 'BOS', 'LA Lakers': 'LAL', 'Miami': 'MIA' };\n";
 // Stand-ins for the builder: render() redraws the team area from scratch
 // (with a Trade Market panel when players move), as the page does, then
 // calls placeSide(); buildTradeFromUrl() reads "stk" from the address.
@@ -89,7 +90,7 @@ function buildTradeFromUrl() {
 }
 `;
 const SCRIPT = (rm) => 'var IS_RM_MODE = ' + (rm ? 'true' : 'false') + ';\nlet tradeTeams = [{ teamName: "Boston", playersOut: [], picksOut: [], rightsOut: [], cashOut: [] }, { teamName: "LA Lakers", playersOut: [], picksOut: [], rightsOut: [], cashOut: [] }];\n' + TEAMS + BUILDER + cutBlock()
-  + cut('showGameVerdict') + cut('showAddToProfile') + '\nfunction marketSession() { return "tm-e2e-session"; }\n'
+  + cut('panelSlug') + cut('showGameVerdict') + cut('showAddToProfile') + '\nfunction marketSession() { return "tm-e2e-session"; }\n'
   + '\nwindow.__set = function (t) { tradeTeams = t; };\nrender();\ninitGameLinks();\n';
 const PAGE = (rm) => '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
   + '<style>:root{--bg:#f5f5f7;--surface:#fff;--border:#d1d1d6;--text:#1d1d1f;--text-secondary:#6e6e73;--accent:#3b82f6}' + PAGE_CSS + css + '</style></head><body>'
@@ -123,6 +124,8 @@ const TRADE = [
 
 const state = { values: { players: { 9800003: { pct: 78 } } }, exact: VERDICT, stack: { day: '2026-10-28', trades: STACK }, me: { profile: false }, trades: { profile: true, trades: ['a', 'b'], judged: 2 }, calls: [], challenge: [], challengeAnswer: { status: 200, body: { ok: true, message: "You're in today's challenge. Fans are judging it now." } } };
 const json = (v) => JSON.stringify(v);
+state.market = { players: [['9800003', 'Made Up Wíng', 'Boston', 'LA Lakers', 12.4], ['9800004', "Made O'Two Jr.", 'LA Lakers', 'Boston', 6.71], ['1', '<b>Three</b>', 'Boston', null, 5], ['2', 'Four', null, 'Boston', 4], ['3', 'Five', 'Boston', 'LA Lakers', 3], ['4', 'Six', 'Boston', 'LA Lakers', 2]]
+  .map(([player_id, player, team, top_dest, trade_share]) => ({ player_id, player, team, top_dest, trade_share })) };
 const server = createServer((req, res) => {
   state.calls.push(req.url);
   const send = (status, type, text) => { res.writeHead(status, { 'Content-Type': type, 'Content-Security-Policy': CSP }); res.end(text); };
@@ -140,6 +143,7 @@ const server = createServer((req, res) => {
     if (state.movers === 'down') return send(500, 'text/plain', 'error');
     return state.movers && state.movers[id] ? send(200, 'application/json', json(state.movers[id])) : send(404, 'application/json', json({ id: null }));
   }
+  if (path === '/api/market') return state.market === 'down' ? send(500, 'text/plain', 'error') : send(200, 'application/json', json(state.market));
   if (path === '/who-wins-the-trade/api/stack') return state.stack === 'down' ? send(500, 'text/plain', 'error') : send(200, 'application/json', json(state.stack));
   if (path === '/profile/api/me') return send(200, 'application/json', json(state.me));
   if (path === '/profile/api/game/challenge' && req.method === 'POST') {
@@ -246,6 +250,18 @@ try {
       + ' && document.getElementById("tmSideMarket").compareDocumentPosition(document.getElementById("tmFansToday")) & Node.DOCUMENT_POSITION_FOLLOWING'
       + ' && document.querySelector(".glossary-section").previousElementSibling.id !== "tmFansToday" && document.querySelectorAll(".tm-fans-today").length === 1'));
   ok('"Fans are judging today" lists today\'s 10', await page.js(q('#tmFansToday h2')) === 'Fans are judging today' && await page.js('document.querySelectorAll("#tmFansToday .ft-trade").length') === 10);
+  // --- "Most traded in the last 24 hours" (December 22, 2026) ---------------
+  await page.waitFor('!!document.getElementById("tmMostTraded")', 'the most traded players');
+  ok('most traded: asks the 24-hour window, five players, right above "Fans are judging today"', state.calls.includes('/api/market?window=24h')
+    && await page.js('document.querySelectorAll("#tmMostTraded .mt-row").length') === 5 && await page.js(q('#tmMostTraded h2')) === 'Most traded in the last 24 hours'
+    && await page.js('document.getElementById("tmMostTraded").nextElementSibling.id') === 'tmFansToday');
+  ok('most traded: names link to their Trade Market pages (accents and punctuation folded), as text never html; shares, never counts',
+    await page.js('[...document.querySelectorAll("#tmMostTraded .mt-name")].slice(0, 2).map((a) => a.getAttribute("href")).join("|")') === '/trade-market/made-up-wing/|/trade-market/made-otwo-jr/'
+    && await page.js('!document.querySelector("#tmMostTraded b")')
+    && await page.js('[...document.querySelectorAll("#tmMostTraded .mt-who > :last-child")].slice(0, 3).map((a) => a.textContent).join("|")') === 'In 12% of trades, most often to LA Lakers|In 6.7% of trades, most often to Boston|In 5.0% of trades');
+  ok('most traded: "Trade him?" opens the builder with him and that team, marked th=1; only for a player on a roster with a destination',
+    await page.js('[...document.querySelectorAll("#tmMostTraded .mt-go")].map((a) => a.getAttribute("href")).join("|")') === '/trade-machine/?p=9800003&t=BOS,LAL&th=1|/trade-machine/?p=9800004&t=LAL,BOS&th=1',
+    await page.js('[...document.querySelectorAll("#tmMostTraded .mt-go")].map((a) => a.getAttribute("href")).join("|")'));
   ok('each with both logos, the biggest name a side with a face, and the rest as "+N"',
     await page.js('document.querySelectorAll(".ft-trade")[0].querySelectorAll(".ft-logo").length') === 2
     && await page.js('[...document.querySelectorAll(".ft-trade")[0].querySelectorAll(".ft-name")].map((a) => a.textContent).join("|")') === 'Made Up Wing 0|Made Up Guard 0'
@@ -273,8 +289,8 @@ try {
   ok('after a load, the Trade Market panel is in the column (one only)', await page.js('document.querySelectorAll(".mkt-panel").length === 1 && !!document.querySelector("#tmSide .mkt-panel")'));
   await page.js('render(); render(); true');
   ok('redraws keep exactly one Trade Market panel, in the column', await page.js('document.querySelectorAll(".mkt-panel").length === 1 && !!document.querySelector("#tmSide .mkt-panel")'));
-  ok('the column, top to bottom: the meter with the fans\' verdict, the publish row, the Trade Market cards, then "Fans are judging today"',
-    await page.js('(() => { const t = document.getElementById("tmSideTop"), m = document.getElementById("tmSideMarket"); return t.nextElementSibling === m && m.nextElementSibling && m.nextElementSibling.id === "tmFansToday" && t.firstElementChild.id === "realisticMeter" && [...t.children].map((c) => c.id).indexOf("tmPublish") > [...t.children].map((c) => c.id).indexOf("realisticMeter") && !!m.querySelector(".mkt-panel .mp-card"); })()'));
+  ok('the column, top to bottom: the meter with the fans\' verdict, the publish row, the Trade Market cards, "Most traded in the last 24 hours", then "Fans are judging today"',
+    await page.js('(() => { const t = document.getElementById("tmSideTop"), m = document.getElementById("tmSideMarket"); return t.nextElementSibling === m && m.nextElementSibling && m.nextElementSibling.id === "tmMostTraded" && m.nextElementSibling.nextElementSibling.id === "tmFansToday" && t.firstElementChild.id === "realisticMeter" && [...t.children].map((c) => c.id).indexOf("tmPublish") > [...t.children].map((c) => c.id).indexOf("realisticMeter") && !!m.querySelector(".mkt-panel .mp-card"); })()'));
   ok('on a phone (375px) the Trade Market cards show in the column, below the builder', await page.js('getComputedStyle(document.querySelector("#tmSide .mkt-panel")).display !== "none" && document.querySelector("#tmSide .mkt-panel").getBoundingClientRect().height > 0'));
   // Players added or removed: the cards follow.
   await page.js('window.__set([{ teamName: "Boston", playersOut: [{ player: "A", playerId: "9800003", destination: 1 }, { player: "B", playerId: "9800004", destination: 1 }], picksOut: [], rightsOut: [], cashOut: [] }, { teamName: "LA Lakers", playersOut: [], picksOut: [], rightsOut: [], cashOut: [] }]); render(); true');

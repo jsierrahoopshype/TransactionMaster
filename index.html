@@ -2524,6 +2524,21 @@
        "Fans' trades" and "Challenge" leave the row; the list and today's
        challenge stay where they are on the page. Added lines only. */
     header .tm-tabs #tmFansPill, header .tm-tabs #tmChallengePill { display: none; }
+    /* "Most traded in the last 24 hours" (Jorge, December 22, 2026). */
+    .tm-most-traded { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .75rem; margin-bottom: 1rem; }
+    .tm-most-traded h2 { font-size: .9375rem; font-weight: 700; margin: 0 0 .5rem; }
+    .mt-list { list-style: none; margin: 0; padding: 0; }
+    .mt-row { display: flex; align-items: center; gap: .5rem; padding: .375rem 0; border-top: 1px solid var(--border); }
+    .mt-row:first-child { border-top: 0; }
+    .mt-rank { flex: 0 0 1rem; text-align: right; font-size: .75rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .mt-face { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; object-fit: cover; object-position: top; background: #f2f2f2; }
+    .mt-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: .75rem; line-height: 1.35; color: var(--text-secondary); }
+    .mt-name { font-size: .875rem; font-weight: 700; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    .mt-name:hover { color: var(--accent); }
+    .mt-go { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 .75rem; border-radius: 8px;
+      border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-size: .8125rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .mt-go:hover { background: var(--accent); color: #fff; }
+    .mt-all { display: inline-flex; align-items: center; min-height: 36px; margin-top: .25rem; font-size: .8125rem; font-weight: 600; }
     /* "Fans' favourite <Team> trade this week" (Your team first). */
     .tm-team-week { margin-top: 1rem; }
     .tm-team-week h2 { font-size: 1rem; font-weight: 700; margin: 0 0 .5rem; color: var(--text); }
@@ -4881,6 +4896,7 @@
       gameLinksStarted = true;
       try { placeSide(); } catch (e) {}
       try { showProfileChip(); } catch (e) {}
+      try { showMostTraded(); } catch (e) {}
       try { showTodaysTrades(); } catch (e) {}
       try { loadFansValues(); } catch (e) {}
       try { showChallengeLink(); } catch (e) {}
@@ -5128,6 +5144,83 @@
         // Anything unexpected: open the address the ordinary way.
         location.assign('/?' + q);
       }
+    }
+
+    // --- "Most traded in the last 24 hours" (Jorge, December 22, 2026) -----
+    // The five players in the most trades fans built over the last 24 hours,
+    // above "Fans are judging today". From /api/market?window=24h, the answer
+    // the Trade Market already uses (the Worker recomputes it every hour).
+    // Shares only, never a count. "Trade him?" opens the builder with him and
+    // the team fans send him to most; th=1 marks it as a pre-filled build, so
+    // it isn't counted as a destination a fan chose. Nothing is drawn when the
+    // answer is missing or has nobody in it.
+    function showMostTraded() {
+      if (IS_RM_MODE || document.getElementById('tmMostTraded')) return;
+      fetch('/api/market?window=24h', { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          const top = (j && Array.isArray(j.players) ? j.players : []).filter(function (p) {
+            return p && p.player && Number(p.trade_share) > 0;
+          }).slice(0, 5);
+          if (!top.length || document.getElementById('tmMostTraded')) return;
+          placeSide();
+          const side = document.getElementById('tmSide');
+          if (!side) return;
+          const sec = document.createElement('section');
+          sec.className = 'tm-most-traded';
+          sec.id = 'tmMostTraded';
+          const h = document.createElement('h2');
+          h.textContent = 'Most traded in the last 24 hours';
+          sec.appendChild(h);
+          const list = document.createElement('ol');
+          list.className = 'mt-list';
+          top.forEach(function (p, i) {
+            const li = document.createElement('li');
+            li.className = 'mt-row';
+            const rank = document.createElement('span');
+            rank.className = 'mt-rank';
+            rank.textContent = String(i + 1);
+            li.appendChild(rank);
+            const mine = players.find(function (x) { return x && String(x.playerId) === String(p.player_id); });
+            if (mine && /^(https:\/\/|\/)/.test(mine.headshot || '')) {
+              const img = document.createElement('img');
+              img.className = 'mt-face';
+              img.src = mine.headshot;
+              img.alt = '';
+              img.loading = 'lazy';
+              img.addEventListener('error', function () { img.remove(); });
+              li.appendChild(img);
+            }
+            const who = document.createElement('span');
+            who.className = 'mt-who';
+            const slug = panelSlug(String(p.player).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u2019/g, ''));
+            who.appendChild(siteLink('/trade-market/' + slug + '/', String(p.player), 'mt-name'));
+            const share = Number(p.trade_share);
+            const line = document.createElement('span');
+            line.textContent = 'In ' + (share >= 9.95 ? String(Math.round(share)) : share.toFixed(1)) + '% of trades'
+              + (p.top_dest ? ', most often to ' + p.top_dest : '');
+            who.appendChild(line);
+            li.appendChild(who);
+            const from = teamAbbreviations[p.team], to = teamAbbreviations[p.top_dest];
+            if (mine && from && to && from !== to) {
+              const go = document.createElement('a');
+              go.className = 'mt-go';
+              go.href = '/trade-machine/?p=' + encodeURIComponent(String(p.player_id)) + '&t=' + from + ',' + to + '&th=1';
+              go.textContent = 'Trade him?';
+              go.setAttribute('aria-label', 'Trade ' + p.player);
+              li.appendChild(go);
+            }
+            list.appendChild(li);
+          });
+          sec.appendChild(list);
+          const all = document.createElement('a');
+          all.className = 'mt-all';
+          all.href = '/trade-market';
+          all.textContent = 'See the full Trade Market \u2192';
+          sec.appendChild(all);
+          // Above both fans' blocks, whichever of the three answers first.
+          side.insertBefore(sec, document.getElementById('tmFansToday') || document.getElementById('tmTeamWeek'));
+        }).catch(function () {});
     }
 
     function showTodaysTrades() {
