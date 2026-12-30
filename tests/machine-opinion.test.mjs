@@ -116,6 +116,9 @@ const tick = () => new Promise((r) => setTimeout(r, 10));
 //   publish link's text ("View").
 const REPLACEABLE = ['showAddToProfile', 'showGameVerdict'];
 const REPLACEABLE_BLOCKS = [
+  // December 30, 2026: the page no longer works out trade values; it asks hoopsmatic.com for them.
+  ['', '    // ========== TRADE VALUE', '    // ===== AUTO-DERIVE COOLING PERIOD'],
+  ['', '    // Compact trade value computation', '    // Check if trade values are balanced'],
   ['    /*', '     * "WHO WINS THE TRADE?" AND PROFILES IN THE TRADE MACHINE', '     * A session is a random id in this browser'],
   [null, '    /* "Who wins the trade?" and profiles in the Trade Machine (additive). */', '</style>'],
 ];
